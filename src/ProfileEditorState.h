@@ -8,6 +8,7 @@ namespace swanbridge
     {
         std::vector<std::wstring> fields;
         bool excludeLocalSubnets = true;
+        bool allowNativeIpv6 = false;
         bool operator==(ProfileEditorState const&) const = default;
     };
 

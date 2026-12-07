@@ -38,6 +38,7 @@
   <data name="UI_EspRecommended" xml:space="preserve"><value>AES-256 / SHA-256 · 建议</value></data>
   <data name="UI_EspHelp" xml:space="preserve"><value>ESP 负责业务数据加密与完整性验证；当前不额外配置 Child SA 的 DH/PFS 组。</value></data>
   <data name="UI_Fragmentation" xml:space="preserve"><value>IKE 消息分片</value></data>
+  <data name="UI_Enabled" xml:space="preserve"><value>开启</value></data>
   <data name="UI_EnabledRecommended" xml:space="preserve"><value>启用 · 建议</value></data>
   <data name="UI_Disabled" xml:space="preserve"><value>关闭</value></data>
   <data name="UI_FragmentationHelp" xml:space="preserve"><value>双方支持时拆分较大的 IKE 消息，减少 NAT 或防火墙丢弃 IP 分片造成的连接失败。</value></data>
@@ -108,7 +109,7 @@
   <data name="UI_RekeyJitterHelp" xml:space="preserve"><value>从换钥时刻随机减去此比例，降低双方同时换钥的概率。只会提前，不会延后到硬寿命之后。</value></data>
   <data name="UI_Network" xml:space="preserve"><value>网络</value></data>
   <data name="UI_NetworkTitle" xml:space="preserve"><value>隧道与路由</value></data>
-  <data name="UI_NetworkDescription" xml:space="preserve"><value>当前隧道仅承载 IPv4。全隧道会丢弃公网 IPv6，分流不接管无关 IPv6。本应用没有系统级断网保护。</value></data>
+  <data name="UI_NetworkDescription" xml:space="preserve"><value>隧道仅承载 IPv4。本应用没有系统级断网保护。</value></data>
   <data name="UI_NatPort" xml:space="preserve"><value>服务端 NAT-T UDP 端口</value></data>
   <data name="UI_NatPortHelp" xml:space="preserve"><value>标准值为 4500。只有服务端明确使用自定义 UDP 监听端口时才修改。</value></data>
   <data name="UI_Mtu" xml:space="preserve"><value>隧道 MTU</value></data>
@@ -118,6 +119,8 @@
   <data name="UI_SplitTunnel" xml:space="preserve"><value>仅指定网段（分流）</value></data>
   <data name="UI_SplitRoutes" xml:space="preserve"><value>进入 VPN 的网段</value></data>
   <data name="UI_SplitRoutesHelp" xml:space="preserve"><value>分流时填写规范 IPv4 CIDR，每行一个，最多 32 条；具体范围还必须被服务端 Traffic Selector 允许。</value></data>
+  <data name="UI_AllowNativeIpv6" xml:space="preserve"><value>放行本机 IPv6</value></data>
+  <data name="UI_AllowNativeIpv6Help" xml:space="preserve"><value>即使使用全隧道，IPv6 仍走 Windows 原有网络，不经过 VPN。关闭时，全隧道阻断公网 IPv6，分流行为不变。</value></data>
   <data name="UI_ExcludeLocal" xml:space="preserve"><value>排除本地子网</value></data>
   <data name="UI_Excluded" xml:space="preserve"><value>排除</value></data>
   <data name="UI_NotExcluded" xml:space="preserve"><value>不排除</value></data>
@@ -142,6 +145,7 @@
   <data name="UI_Connecting" xml:space="preserve"><value>连接中</value></data>
   <data name="UI_Disconnecting" xml:space="preserve"><value>断开中</value></data>
   <data name="UI_Disconnected" xml:space="preserve"><value>未连接</value></data>
+  <data name="UI_VpnStateUnknown" xml:space="preserve"><value>状态不可用</value></data>
   <data name="UI_UnsavedTitle" xml:space="preserve"><value>尚有未保存的修改</value></data>
   <data name="UI_UnsavedBody" xml:space="preserve"><value>切换连接或刷新会丢弃当前编辑内容。</value></data>
   <data name="UI_DiscardChanges" xml:space="preserve"><value>放弃修改</value></data>
@@ -154,8 +158,8 @@
   <data name="UI_ProfileLoaded" xml:space="preserve"><value>已加载所选连接。保存更改不会自动连接 VPN。</value></data>
   <data name="UI_NewProfileReady" xml:space="preserve"><value>填写基本配置后创建连接；高级选项已预置兼容值。</value></data>
   <data name="UI_DefaultsRestored" xml:space="preserve"><value>已恢复高级选项的建议值，身份和密钥未改变；保存后生效。</value></data>
-  <data name="UI_VisibilityFailed" xml:space="preserve"><value>列表已读取，但部分旧连接的系统可见性更新失败。</value></data>
-  <data name="UI_VisibilityDeferred" xml:space="preserve"><value>连接中的旧配置暂不更新；断开后刷新可继续。</value></data>
+  <data name="UI_VisibilityFailed" xml:space="preserve"><value>部分旧连接未能在 Windows 登记，未列入列表。</value></data>
+  <data name="UI_VisibilityDeferred" xml:space="preserve"><value>正在使用的旧连接暂不登记。断开后可刷新列表。</value></data>
   <data name="UI_ReadFailed" xml:space="preserve"><value>读取连接失败，请刷新重试。</value></data>
   <data name="UI_NameExists" xml:space="preserve"><value>同名连接已存在，未覆盖原连接。请更换名称。</value></data>
   <data name="UI_ProfileChanged" xml:space="preserve"><value>连接已被其他操作修改或删除，请刷新后重试。</value></data>
@@ -164,7 +168,9 @@
   <data name="UI_PskRequired" xml:space="preserve"><value>新建连接必须填写预共享密钥。</value></data>
   <data name="UI_SaveFailed" xml:space="preserve"><value>保存失败，原连接未被删除。</value></data>
   <data name="UI_ProfilesRead" xml:space="preserve"><value>已读取 {0} 个 SwanBridge 连接。</value></data>
-  <data name="UI_WindowsRejected" xml:space="preserve"><value>Windows 未接受配置，状态码：{0}</value></data>
+  <data name="UI_ProfilesRegistered" xml:space="preserve"><value>已在 Windows 设置中登记 {0} 个旧连接。</value></data>
+  <data name="UI_SystemProfileSaved" xml:space="preserve"><value>已保存到 Windows VPN。</value></data>
+  <data name="UI_ProfileManagerFailed" xml:space="preserve"><value>未能确认 Windows VPN 配置，请刷新后重试。</value></data>
   <data name="UI_SystemError" xml:space="preserve"><value>操作失败，Windows 错误代码：{0}</value></data>
   <data name="UI_InvalidProfile" xml:space="preserve"><value>连接配置无效，请检查配置或刷新后重试。</value></data>
   <data name="ProviderEngineUnavailable" xml:space="preserve"><value>SB1001：IKEv2 引擎未连接，未创建 VPN 隧道。</value></data>

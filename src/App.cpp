@@ -21,6 +21,7 @@
 #include <winrt/Windows.UI.Xaml.Media.Imaging.h>
 #include <winrt/Windows.UI.Xaml.Markup.h>
 #include <winrt/Windows.UI.Xaml.Interop.h>
+#include "ManagedProfiles.h"
 #include "ProfileConfiguration.h"
 #include "ProfileEditorState.h"
 #include "ThemePolicy.h"
@@ -30,6 +31,7 @@
 using namespace winrt;
 using namespace Windows::ApplicationModel;
 using namespace Windows::ApplicationModel::Activation;
+using namespace Windows::Data::Xml::Dom;
 using namespace Windows::Foundation;
 using namespace Windows::Networking::Vpn;
 using namespace Windows::Storage;
@@ -40,8 +42,7 @@ namespace swanbridge
 {
     struct App : ApplicationT<App>
     {
-        struct Record { VpnPlugInProfile profile{ nullptr }; };
-        std::vector<Record> records;
+        std::vector<ManagedProfile> records;
         ListView connections{ nullptr };
         SplitView split{ nullptr };
         Pivot tabs{ nullptr };
@@ -52,7 +53,7 @@ namespace swanbridge
         ComboBox keyingTries{ nullptr }, childLifetime{ nullptr }, connectTimeout{ nullptr }, fragmentation{ nullptr }, mobility{ nullptr };
         ComboBox routeMode{ nullptr }, dnsMode{ nullptr };
         ComboBox ikeRekey{ nullptr }, childRekeyPercent{ nullptr }, rekeyJitter{ nullptr };
-        ToggleSwitch excludeLocal{ nullptr };
+        ToggleSwitch excludeLocal{ nullptr }, allowNativeIpv6{ nullptr };
         PasswordBox psk{ nullptr };
         TextBlock status{ nullptr }, heading{ nullptr }, connectionState{ nullptr }, passwordHelp{ nullptr };
         Button create{ nullptr }, add{ nullptr }, refresh{ nullptr }, defaults{ nullptr }, menu{ nullptr };
@@ -110,15 +111,15 @@ namespace swanbridge
         {
             if (!status || !create) return;
             const bool existing = currentIndex >= 0 && currentIndex < static_cast<int>(records.size());
-            heading.Text(existing ? records[currentIndex].profile.ProfileName() : T(L"UI_NewConnection"));
+            heading.Text(existing ? records[currentIndex].name : T(L"UI_NewConnection"));
             passwordHelp.Text(T(existing ? L"UI_KeepPskHelp" : L"UI_NewPskHelp"));
             connectionState.Text(!existing ? hstring(L"IKEv2 / PSK / strongSwan") :
                 unsupportedProfile ? T(L"UI_UnsupportedProfile") :
-                State(records[currentIndex].profile) + (readOnly ? T(L"UI_ReadOnlySuffix") : hstring()));
+                State(records[currentIndex].state) + (readOnly ? T(L"UI_ReadOnlySuffix") : hstring()));
             SetCommandLabel(create, existing ? L"UI_SaveChanges" : L"UI_CreateConnection");
             for (uint32_t i = 0; i < records.size() && i < connections.Items().Size(); ++i)
                 connections.Items().GetAt(i).as<ListViewItem>().Content().as<StackPanel>().Children()
-                    .GetAt(1).as<TextBlock>().Text(State(records[i].profile));
+                    .GetAt(1).as<TextBlock>().Text(State(records[i].state));
         }
 
         void RefreshSystemLanguage()
@@ -517,6 +518,10 @@ namespace swanbridge
             splitRoutes = Field(network,L"UI_SplitRoutes",L"192.168.1.0/24");
             splitRoutes.AcceptsReturn(true); splitRoutes.Height(84); splitRoutes.MaxLength(4096);
             Help(network,L"UI_SplitRoutesHelp");
+            allowNativeIpv6 = ToggleSwitch(); Labeled(network,L"UI_AllowNativeIpv6",allowNativeIpv6);
+            Bind(allowNativeIpv6, L"UI_Enabled", [](ToggleSwitch const& target, hstring const& value) { target.OnContent(box_value(value)); });
+            Bind(allowNativeIpv6, L"UI_Disabled", [](ToggleSwitch const& target, hstring const& value) { target.OffContent(box_value(value)); });
+            Help(network,L"UI_AllowNativeIpv6Help");
             excludeLocal = ToggleSwitch(); Labeled(network,L"UI_ExcludeLocal",excludeLocal);
             Bind(excludeLocal, L"UI_Excluded", [](ToggleSwitch const& target, hstring const& value) { target.OnContent(box_value(value)); });
             Bind(excludeLocal, L"UI_NotExcluded", [](ToggleSwitch const& target, hstring const& value) { target.OffContent(box_value(value)); });
@@ -706,6 +711,7 @@ namespace swanbridge
             Select(mobility,to_hstring(o.mobike ? 1 : 0));
             natPort.Text(to_hstring(o.natPort)); mtu.Text(to_hstring(o.mtu)); Select(routeMode,to_hstring(o.routeMode)); Select(dnsMode,to_hstring(o.dnsMode));
             excludeLocal.IsOn(o.excludeLocalSubnets); splitRoutes.Text(o.splitRoutes); customDns.Text(o.customDns);
+            allowNativeIpv6.IsOn(o.allowNativeIpv6);
             UpdateConditionalFields(); loading = previous;
         }
 
@@ -726,6 +732,7 @@ namespace swanbridge
             o.natPort = static_cast<uint16_t>(port); o.mtu = Number(mtu.Text(),L"UI_InvalidMtu");
             if (o.mtu < 576 || o.mtu > 1400) throw UiError{L"UI_InvalidMtu"};
             o.routeMode = ValueNumber(routeMode); o.dnsMode = ValueNumber(dnsMode); o.excludeLocalSubnets = excludeLocal.IsOn();
+            o.allowNativeIpv6 = allowNativeIpv6.IsOn();
             o.splitRoutes = splitRoutes.Text(); o.customDns = customDns.Text();
             std::uint32_t address;
             if ((o.localIdType == SB_ID_IPV4 ? !ParseIPv4(o.localId,address) : !ValidServer(o.localId)) ||
@@ -744,18 +751,17 @@ namespace swanbridge
                 keyingTries, childLifetime, ikeRekey, childRekeyPercent, rekeyJitter, connectTimeout, fragmentation, mobility, routeMode, dnsMode})
                 state.fields.emplace_back(Value(choice));
             state.excludeLocalSubnets = excludeLocal.IsOn();
+            state.allowNativeIpv6 = allowNativeIpv6.IsOn();
             return state;
         }
 
-        hstring State(VpnPlugInProfile const& profile)
+        hstring State(hstring const& state)
         {
-            switch (profile.ConnectionStatus())
-            {
-            case VpnManagementConnectionStatus::Connected: return T(L"UI_Connected");
-            case VpnManagementConnectionStatus::Connecting: return T(L"UI_Connecting");
-            case VpnManagementConnectionStatus::Disconnecting: return T(L"UI_Disconnecting");
-            default: return T(L"UI_Disconnected");
-            }
+            if (state == L"Connected") return T(L"UI_Connected");
+            if (state == L"Connecting") return T(L"UI_Connecting");
+            if (state == L"Disconnecting") return T(L"UI_Disconnecting");
+            if (state == L"Disconnected") return T(L"UI_Disconnected");
+            return T(L"UI_VpnStateUnknown");
         }
 
         IAsyncOperation<bool> ConfirmDiscard()
@@ -779,20 +785,20 @@ namespace swanbridge
             }
             else
             {
-                const auto profile = records.at(index).profile; heading.Text(profile.ProfileName()); connectionState.Text(State(profile)); loadedXml = profile.CustomConfiguration();
+                const auto& profile = records.at(index); heading.Text(profile.name); connectionState.Text(State(profile.state)); loadedXml = profile.configuration;
                 try
                 {
-                    auto settings = ParseProfile(loadedXml,std::wstring(profile.ProfileName())); credentialReference = settings.credentialReference; ApplyOptions(settings.options);
-                    readOnly = profile.ConnectionStatus() != VpnManagementConnectionStatus::Disconnected;
+                    auto settings = ParseProfile(loadedXml,std::wstring(profile.name)); credentialReference = settings.credentialReference; ApplyOptions(settings.options);
+                    readOnly = profile.state != L"Disconnected";
                     passwordHelp.Text(T(L"UI_KeepPskHelp"));
-                    if (readOnly) connectionState.Text(State(profile) + T(L"UI_ReadOnlySuffix"));
+                    if (readOnly) connectionState.Text(State(profile.state) + T(L"UI_ReadOnlySuffix"));
                 }
                 catch (...)
                 {
-                    readOnly = true; unsupportedProfile = true; ApplyOptions(ConnectionOptions{}); name.Text(profile.ProfileName());
+                    readOnly = true; unsupportedProfile = true; ApplyOptions(ConnectionOptions{}); name.Text(profile.name);
                     connectionState.Text(T(L"UI_UnsupportedProfile"));
                 }
-                ApplicationData::Current().LocalSettings().Values().Insert(L"LastSelectedProfile",box_value(profile.ProfileName()));
+                ApplicationData::Current().LocalSettings().Values().Insert(L"LastSelectedProfile",box_value(profile.name));
             }
             SetCommandLabel(create, index < 0 ? L"UI_CreateConnection" : L"UI_SaveChanges"); savedEditor = CaptureEditor(); loading = false; SetBusy(false);
         }
@@ -838,45 +844,80 @@ namespace swanbridge
             ApplyOptions(o); SetStatus(L"UI_DefaultsRestored");
         }
 
+        void DisplayManagedProfiles(XmlElement const& reply, hstring const& preferred)
+        {
+            loading = true; connections.Items().Clear(); records.clear(); currentIndex = -1; int selected = -1;
+            for (const auto& item : reply.SelectNodes(L"Profile"))
+            {
+                const auto element = item.as<XmlElement>();
+                ManagedProfile profile{element.GetAttribute(L"name"), element.GetAttribute(L"id"),
+                    element.GetAttribute(L"state"), element.InnerText()};
+                if (profile.name == preferred) selected = static_cast<int>(records.size());
+                StackPanel row; row.Spacing(4); row.Margin(Thickness{ 0,6,0,6 });
+                row.Children().Append(Text(profile.name,14)); row.Children().Append(Text(State(profile.state),12,true));
+                ListViewItem listItem; listItem.HorizontalContentAlignment(HorizontalAlignment::Stretch); listItem.Content(row);
+                Windows::UI::Xaml::Automation::AutomationProperties::SetName(listItem,profile.name); connections.Items().Append(listItem);
+                records.push_back(std::move(profile));
+            }
+            if (selected < 0 && !records.empty()) selected = 0;
+            connections.SelectedIndex(selected); Load(selected);
+        }
+
         fire_and_forget PublishExistingProfiles(bool ask = false)
         {
             const auto lifetime = get_strong(); if (busy || selecting) co_return;
-            SetBusy(true); uint32_t repaired = 0, deferred = 0, failed = 0;
+            SetBusy(true);
             try
             {
                 if (ask && !(co_await ConfirmDiscard())) { SetBusy(false); co_return; }
-                auto preferred = currentIndex >= 0 && currentIndex < static_cast<int>(records.size()) ? records[currentIndex].profile.ProfileName() : hstring();
+                auto preferred = currentIndex >= 0 && currentIndex < static_cast<int>(records.size()) ? records[currentIndex].name : hstring();
                 const auto values = ApplicationData::Current().LocalSettings().Values();
                 if (preferred.empty() && values.HasKey(L"LastSelectedProfile")) preferred = unbox_value<hstring>(values.Lookup(L"LastSelectedProfile"));
-                VpnManagementAgent agent; const auto family = Package::Current().Id().FamilyName(); const auto profiles = co_await agent.GetProfilesAsync();
-                for (const auto& existing : profiles)
+                const auto request = ProfileRequest(L"Refresh"); const auto root = request.DocumentElement();
+                const auto family = Package::Current().Id().FamilyName();
+                bool legacyScanFailed = false;
+                try
                 {
-                    const auto profile = existing.try_as<VpnPlugInProfile>();
-                    if (!profile || profile.VpnPluginPackageFamilyName() != family || profile.RequireVpnClientAppUI()) continue;
-                    try { ParseProfile(profile.CustomConfiguration(),std::wstring(profile.ProfileName())); } catch (...) { continue; }
-                    if (profile.ConnectionStatus() != VpnManagementConnectionStatus::Disconnected) { ++deferred; continue; }
-                    try
+                    VpnManagementAgent agent;
+                    for (const auto& existing : co_await agent.GetProfilesAsync())
                     {
-                        profile.RequireVpnClientAppUI(true); const auto result = co_await agent.UpdateProfileFromObjectAsync(profile);
-                        if (result == VpnManagementErrorStatus::Ok) ++repaired; else ++failed;
+                        const auto profile = existing.try_as<VpnPlugInProfile>();
+                        if (!profile || profile.VpnPluginPackageFamilyName() != family) continue;
+#ifdef SWANBRIDGE_ACCEPTANCE_HOOKS
+                        // The live acceptance scripts own these temporary private profiles.
+                        if (std::wstring_view(profile.ProfileName()).starts_with(L"SwanBridge-Acceptance-")) continue;
+#endif
+                        const auto candidate = request.CreateElement(L"Candidate");
+                        candidate.SetAttribute(L"name", profile.ProfileName());
+                        candidate.SetAttribute(L"state", profile.ConnectionStatus() == VpnManagementConnectionStatus::Disconnected ? L"Disconnected" : L"Active");
+                        candidate.SetAttribute(L"supported", L"0");
+                        try
+                        {
+                            const auto settings = ParseProfile(profile.CustomConfiguration(), std::wstring(profile.ProfileName()));
+                            const auto empty = [](auto const& list) { return !list || !list.Size(); };
+                            if (!profile.AlwaysOn() && empty(profile.AppTriggers()) && empty(profile.Routes()) &&
+                                empty(profile.TrafficFilters()) && empty(profile.DomainNameInfoList()))
+                            {
+                                const auto config = request.CreateElement(L"Configuration");
+                                config.InnerText(SerializeProfile(settings.options, settings.credentialReference));
+                                candidate.AppendChild(config); candidate.SetAttribute(L"supported", L"1");
+                            }
+                        }
+                        catch (hresult_error const&) {}
+                        root.AppendChild(candidate);
                     }
-                    catch (...) { ++failed; }
                 }
-                const auto current = co_await agent.GetProfilesAsync(); loading = true; connections.Items().Clear(); records.clear(); currentIndex = -1; int selected = -1;
-                for (const auto& item : current)
-                {
-                    const auto profile = item.try_as<VpnPlugInProfile>(); if (!profile || profile.VpnPluginPackageFamilyName() != family) continue;
-                    if (profile.ProfileName() == preferred) selected = static_cast<int>(records.size()); records.push_back({profile});
-                    StackPanel row; row.Spacing(4); row.Margin(Thickness{ 0,6,0,6 });
-                    row.Children().Append(Text(profile.ProfileName(),14)); row.Children().Append(Text(State(profile),12,true));
-                    ListViewItem listItem; listItem.HorizontalContentAlignment(HorizontalAlignment::Stretch); listItem.Content(row);
-                    Windows::UI::Xaml::Automation::AutomationProperties::SetName(listItem,profile.ProfileName()); connections.Items().Append(listItem);
-                }
-                if (selected < 0 && !records.empty()) selected = 0; connections.SelectedIndex(selected); Load(selected);
-                SetStatus(failed ? L"UI_VisibilityFailed" : deferred ? L"UI_VisibilityDeferred" :
-                    L"UI_ProfilesRead", false, to_hstring(records.size()));
-                values.Insert(L"ProfileVisibilityRepaired",box_value(repaired)); values.Insert(L"ProfileVisibilityDeferred",box_value(deferred));
-                values.Insert(L"ProfileVisibilityFailed",box_value(failed)); values.Insert(L"ProfileVisibilityCheckedAt",box_value(clock::now()));
+                catch (hresult_error const&) { legacyScanFailed = true; }
+                const auto reply = (co_await RunProfileManager(request)).DocumentElement();
+                if (reply.GetAttribute(L"code") != L"Ok") throw UiError{L"UI_ProfileManagerFailed"};
+                DisplayManagedProfiles(reply, preferred);
+                const auto added = reply.GetAttribute(L"added"), blocked = reply.GetAttribute(L"blocked"), deferred = reply.GetAttribute(L"deferred");
+                SetStatus(legacyScanFailed || blocked != L"0" ? L"UI_VisibilityFailed" : deferred != L"0" ? L"UI_VisibilityDeferred" :
+                    added != L"0" ? L"UI_ProfilesRegistered" : L"UI_ProfilesRead", false, added != L"0" ? added : to_hstring(records.size()));
+                values.Insert(L"ProfileVisibilityRepaired",box_value(Number(added,L"UI_ProfileManagerFailed")));
+                values.Insert(L"ProfileVisibilityDeferred",box_value(Number(deferred,L"UI_ProfileManagerFailed")));
+                values.Insert(L"ProfileVisibilityFailed",box_value(Number(blocked,L"UI_ProfileManagerFailed")));
+                values.Insert(L"ProfileVisibilityCheckedAt",box_value(clock::now()));
             }
             catch (UiError const& error) { loading = false; SetBusy(false); SetStatus(error.key, true, error.argument); }
             catch (hresult_error const& error) { loading = false; SetBusy(false); SetSystemError(error); }
@@ -886,26 +927,22 @@ namespace swanbridge
         fire_and_forget CreateProfile()
         {
             const auto lifetime = get_strong(); if (busy || readOnly) co_return; SetBusy(true);
-            StorageFile credentialFile{ nullptr }; Windows::Storage::Streams::IBuffer plaintext{ nullptr }; bool profileAdded = false;
+            StorageFile credentialFile{ nullptr }; Windows::Storage::Streams::IBuffer plaintext{ nullptr }; bool submitted = false;
             try
             {
-                const auto options = ReadOptions(); const bool updating = currentIndex >= 0; VpnManagementAgent agent;
-                const auto profiles = co_await agent.GetProfilesAsync(); VpnPlugInProfile profile{ nullptr };
-                for (const auto& existing : profiles)
-                {
-                    if (existing.ProfileName() != options.name) continue;
-                    if (!updating) throw UiError{L"UI_NameExists"};
-                    profile = existing.try_as<VpnPlugInProfile>();
-                }
+                const auto options = ReadOptions(); const bool updating = currentIndex >= 0;
+                const auto request = ProfileRequest(updating ? L"Update" : L"Create");
+                const auto change = request.CreateElement(L"Change");
+                change.SetAttribute(L"name", hstring(options.name)); request.DocumentElement().AppendChild(change);
                 hstring reference = credentialReference;
                 if (updating)
                 {
-                    if (!profile || profile.VpnPluginPackageFamilyName() != Package::Current().Id().FamilyName() || profile.CustomConfiguration() != loadedXml)
-                        throw UiError{L"UI_ProfileChanged"};
-                    if (profile.ConnectionStatus() != VpnManagementConnectionStatus::Disconnected)
-                        throw UiError{L"UI_ProfileActive"};
+                    const auto& profile = records.at(currentIndex);
+                    if (profile.state != L"Disconnected") throw UiError{L"UI_ProfileActive"};
+                    change.SetAttribute(L"id", profile.id);
+                    const auto expected = request.CreateElement(L"Expected");
+                    expected.InnerText(loadedXml); change.AppendChild(expected);
                 }
-                else { profile = VpnPlugInProfile(); profile.ProfileName(options.name); }
                 if (!psk.Password().empty())
                 {
                     plaintext = Windows::Security::Cryptography::CryptographicBuffer::ConvertStringToBinary(psk.Password(),Windows::Security::Cryptography::BinaryStringEncoding::Utf8);
@@ -917,20 +954,28 @@ namespace swanbridge
                     credentialFile = co_await folder.CreateFileAsync(reference + L".bin",CreationCollisionOption::FailIfExists); co_await FileIO::WriteBufferAsync(credentialFile,encrypted);
                 }
                 else if (!updating) throw UiError{L"UI_PskRequired"};
-                profile.VpnPluginPackageFamilyName(Package::Current().Id().FamilyName());
-                profile.ServerUris().Clear(); profile.ServerUris().Append(Uri(L"ikev2://" + options.server));
-                profile.CustomConfiguration(SerializeProfile(options,reference)); profile.RequireVpnClientAppUI(true); profile.RememberCredentials(false);
-                const auto result = updating ? co_await agent.UpdateProfileFromObjectAsync(profile) : co_await agent.AddProfileFromObjectAsync(profile);
-                if (result != VpnManagementErrorStatus::Ok) throw UiError{L"UI_WindowsRejected", to_hstring(static_cast<int>(result))};
-                profileAdded = true; psk.Password(L""); savedEditor = CaptureEditor(); ApplicationData::Current().LocalSettings().Values().Insert(L"LastSelectedProfile",box_value(hstring(options.name)));
-                SetBusy(false); PublishExistingProfiles();
+                const auto config = request.CreateElement(L"Configuration");
+                config.InnerText(SerializeProfile(options,reference)); change.AppendChild(config);
+                submitted = true;
+                const auto reply = (co_await RunProfileManager(request)).DocumentElement();
+                const auto code = reply.GetAttribute(L"code");
+                if (code == L"Exists" || code == L"Changed" || code == L"Active" || code == L"Invalid")
+                {
+                    submitted = false;
+                    throw UiError{code == L"Exists" ? L"UI_NameExists" : code == L"Changed" ? L"UI_ProfileChanged" :
+                        code == L"Active" ? L"UI_ProfileActive" : L"UI_InvalidProfile"};
+                }
+                if (code != L"Ok") throw UiError{L"UI_ProfileManagerFailed"};
+                DisplayManagedProfiles(reply, hstring(options.name));
+                SetStatus(L"UI_SystemProfileSaved");
             }
             catch (UiError const& error) { SetStatus(error.key, true, error.argument); }
             catch (hresult_error const& error) { SetSystemError(error); }
             catch (...) { SetStatus(L"UI_SaveFailed",true); }
             if (plaintext) SecureZeroMemory(plaintext.data(),plaintext.Length());
-            if (credentialFile && !profileAdded) { try { co_await credentialFile.DeleteAsync(StorageDeleteOption::PermanentDelete); } catch (...) {} }
-            if (!profileAdded) SetBusy(false);
+            // On timeout or an unconfirmed write, the system profile may already reference the new file.
+            if (credentialFile && !submitted) { try { co_await credentialFile.DeleteAsync(StorageDeleteOption::PermanentDelete); } catch (...) {} }
+            loading = false; SetBusy(false);
         }
     };
 }

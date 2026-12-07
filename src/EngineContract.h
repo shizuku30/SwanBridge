@@ -37,6 +37,7 @@ namespace swanbridge
         std::uint32_t keyingTries = 1, childLifetime = 86400, connectTimeout = 25, mtu = 1280;
         std::uint32_t ikeRekey = 14400, childRekeyPercent = 90, rekeyJitter = 5;
         bool fragmentation = true, excludeLocalSubnets = true;
+        bool allowNativeIpv6 = false;
         std::uint32_t routeMode = 0, dnsMode = 0;
         std::wstring splitRoutes, customDns;
     };

@@ -54,3 +54,7 @@ Check ($plugin -notmatch 'ReplaceAndAssociateTransport' -and $plugin -match 'nat
 Check ($plugin -match 'HostName\(L"::"\), 1' -and $plugin -match 'HostName\(L"8000::"\), 1') 'IPv6 full-tunnel capture outranks physical default routes'
 Check ($plugin -match 'ipv6Sink.Append\(HostName\(Ipv6GuardAddress\)\)' -and
     $plugin -match '\+\+blockedIpv6') 'IPv4-only full tunnel provides a local IPv6 sink and explicitly drops IPv6 packets'
+Check ($plugin -match 'captureIpv6 = fullTunnel && !options\.allowNativeIpv6;' -and
+    $plugin -match 'ipv6Addresses = captureIpv6 \? ipv6Sink\.GetView\(\) : nullptr;' -and
+    $plugin -match 'channel\.StartExistingTransports\(addresses\.GetView\(\), ipv6Addresses,' -and
+    $plugin -match 'channel\.Start\(addresses\.GetView\(\), ipv6Addresses,') 'native IPv6 bypass passes no address assignment, not an empty IPv6 list, in either Windows channel path'

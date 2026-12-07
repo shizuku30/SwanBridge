@@ -62,6 +62,7 @@ namespace swanbridge
         uint32_t observedMobikeValidations = 0;
         uint32_t mobilityNetworkChanges = 0;
         bool fullTunnel = false;
+        bool captureIpv6 = false;
         std::atomic<uint64_t> blockedIpv6{ 0 };
         std::wstring acceptedNetwork, candidateNetwork;
         hstring lastMobikeProbe;
@@ -114,7 +115,7 @@ namespace swanbridge
                 values.Insert(L"WireUdpRx", box_value(wireRx.load()));
                 values.Insert(L"StaleTransportRx", box_value(staleTransportRx.load()));
                 values.Insert(L"RouteMode", box_value(fullTunnel ? 0u : 1u));
-                values.Insert(L"FullTunnelIpv6RouteRequested", box_value(fullTunnel));
+                values.Insert(L"FullTunnelIpv6RouteRequested", box_value(captureIpv6));
                 values.Insert(L"BlockedIpv6Packets", box_value(blockedIpv6.load()));
                 // Persist only scalar diagnostics, never a transport-owned COM object.
                 if (!transportContextId.empty()) values.Insert(L"ActiveTransportContext", box_value(transportContextId));
@@ -457,6 +458,7 @@ namespace swanbridge
                 const auto settings = ParseProfile(channel.Configuration().CustomField());
                 const auto& options = settings.options;
                 fullTunnel = options.routeMode == 0;
+                captureIpv6 = fullTunnel && !options.allowNativeIpv6;
                 blockedIpv6 = 0;
                 const auto reference = settings.credentialReference;
                 const auto folder = ApplicationData::Current().LocalFolder().GetFolderAsync(L"Credentials").get();
@@ -530,7 +532,7 @@ namespace swanbridge
                 routes.Ipv4InclusionRoutes(included);
                 routes.Ipv4ExclusionRoutes(excluded);
                 const auto included6 = single_threaded_vector<VpnRoute>();
-                if (fullTunnel)
+                if (captureIpv6)
                 {
                     included6.Append(VpnRoute(HostName(L"::"), 1));
                     included6.Append(VpnRoute(HostName(L"8000::"), 1));
@@ -545,7 +547,9 @@ namespace swanbridge
                 const auto addresses = single_threaded_vector<HostName>();
                 addresses.Append(HostName(to_hstring(state.virtual_address)));
                 const auto ipv6Sink = single_threaded_vector<HostName>();
-                if (fullTunnel) ipv6Sink.Append(HostName(Ipv6GuardAddress));
+                if (captureIpv6) ipv6Sink.Append(HostName(Ipv6GuardAddress));
+                // Use the same absent IPv6 address assignment as an IPv4-only split tunnel.
+                const auto ipv6Addresses = captureIpv6 ? ipv6Sink.GetView() : nullptr;
                 RecordEvent(L"Channel.Starting");
                 values.Insert(L"ConnectStage", box_value(L"StartWindowsChannel"));
                 // Windows sees an interface only after mutual authentication and SA installation.
@@ -553,11 +557,9 @@ namespace swanbridge
                 {
                     VpnDomainNameAssignment domains;
                     if (dns.Size()) domains.DomainNameList().Append(VpnDomainNameInfo(L".", VpnDomainNameType::Suffix, dns, nullptr));
-                    if (fullTunnel) channel.StartExistingTransports(addresses.GetView(), ipv6Sink.GetView(), nullptr, routes, domains, options.mtu, 1500, false);
-                    else channel.StartExistingTransports(addresses.GetView(), nullptr, nullptr, routes, domains, options.mtu, 1500, false);
+                    channel.StartExistingTransports(addresses.GetView(), ipv6Addresses, nullptr, routes, domains, options.mtu, 1500, false);
                 }
-                else if (fullTunnel) channel.Start(addresses.GetView(), ipv6Sink.GetView(), nullptr, routes, names, options.mtu, 1500, false, transport, nullptr);
-                else channel.Start(addresses.GetView(), nullptr, nullptr, routes, names, options.mtu, 1500, false, transport, nullptr);
+                else channel.Start(addresses.GetView(), ipv6Addresses, nullptr, routes, names, options.mtu, 1500, false, transport, nullptr);
                 mobilityEnabled = options.mobike; gatewayNatPort = options.natPort;
                 observedMobikeValidations = 0; mobilityNetworkChanges = 0;
                 acceptedNetwork = NetworkFingerprint(to_hstring(state.local_address).c_str());
@@ -581,8 +583,12 @@ namespace swanbridge
             catch (hresult_error const& error)
             {
                 if (plaintext) SecureZeroMemory(plaintext.data(), plaintext.Length());
+                const auto failure = box_value(static_cast<int32_t>(error.code()));
                 values.Insert(L"FailureDetail", box_value(error.message()));
-                values.Insert(L"FailureHresult", box_value(static_cast<int32_t>(error.code())));
+                values.Insert(L"FailureHresult", failure);
+                values.Insert(L"LastConnectFailureHresult", failure);
+                if (values.HasKey(L"ConnectStage")) values.Insert(L"LastConnectFailureStage", values.Lookup(L"ConnectStage"));
+                values.Insert(L"LastConnectFailureAt", box_value(clock::now()));
                 RecordEvent(L"Connect.Failed", L"SB2001");
                 StopEngine();
                 channel.TerminateConnection(LocalizedProviderError(error.message()));

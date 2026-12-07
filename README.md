@@ -6,7 +6,7 @@
 
 **Standards-based IKEv2-PSK for Windows.**
 
-<a href="#build-from-source"><img src="https://img.shields.io/badge/version-v0.1.0.49-2E7D32" alt="Package version v0.1.0.49" /></a>
+<a href="#build-from-source"><img src="https://img.shields.io/badge/version-v0.1.0.53-2E7D32" alt="Package version v0.1.0.53" /></a>
 <a href="#requirements"><img src="https://img.shields.io/badge/Windows-10%20%2F%2011-0078D4" alt="Windows 10 / 11" /></a>
 <a href="#build-from-source"><img src="https://img.shields.io/badge/C%2B%2B-20-00599C" alt="C++20" /></a>
 <a href="#how-it-works"><img src="https://img.shields.io/badge/UI-UWP-7A3E9D" alt="Native UWP" /></a>
@@ -36,7 +36,7 @@ drivers are reused.
 
 - Authenticate with mutual IKEv2 PSK and negotiate an IPv4 Child SA.
 - Encrypt and decrypt ESP traffic through strongSwan libipsec.
-- Create and manage this provider's Windows VPN profiles.
+- Create and update this provider's connections in the current user's Windows VPN list.
 - Configure IKE/ESP proposals, liveness, retransmission, rekey, routing and DNS.
 - Support full/split IPv4 routing and optional local-subnet exclusions.
 - Negotiate opt-in IPv4 MOBIKE without replacing the authenticated session.
@@ -86,6 +86,7 @@ identities and PSK, so initial provisioning still uses the companion app.
 | --- | --- |
 | `src/App.cpp` | Native C++/WinRT and UWP profile management application. |
 | `src/Plugin.cpp` / `src/Host.cpp` | Windows VPN provider and dedicated background host. |
+| `src/ProfileManager.cpp` / `scripts/ManageProfiles.ps1` | Headless component that saves connections to the current user's Windows VPN list. |
 | `src/engine` | strongSwan libcharon/libipsec bridge for IKEv2, ESP, MOBIKE and rekey. |
 | `src/EngineContract.h` / `src/ProfileConfiguration.h` | Versioned engine contract and validated profile serialization. |
 | `package` | MSIX packaging metadata and application assets. |
@@ -103,7 +104,8 @@ as continuity.
 - Diagnostic tools pass secrets through anonymous stdin, not command arguments.
 - Engine DLLs and build dependencies resolve relative to the project or package.
 - Profile updates validate ownership, disconnected state and unchanged source XML.
-- Full-tunnel mode captures and drops public IPv6 rather than allowing an IPv6 bypass.
+- Full-tunnel mode blocks public IPv6 by default. Enabling native IPv6 for a
+  profile leaves IPv6 outside the VPN, using Windows routing.
 - CI does not install an application, import certificate trust, connect a VPN
   or access a deployment.
 
