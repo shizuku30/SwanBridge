@@ -49,6 +49,7 @@ namespace swanbridge
         network.SetAttribute(L"routeMode", winrt::to_hstring(options.routeMode));
         network.SetAttribute(L"dnsMode", winrt::to_hstring(options.dnsMode));
         network.SetAttribute(L"excludeLocalSubnets", options.excludeLocalSubnets ? L"1" : L"0");
+        if (options.allowNativeIpv6) network.SetAttribute(L"allowNativeIpv6", L"1");
         network.SetAttribute(L"routes", options.splitRoutes); network.SetAttribute(L"dns", options.customDns);
         return doc.GetXml();
     }
@@ -112,8 +113,10 @@ namespace swanbridge
             options.routeMode = number(network, L"routeMode", options.routeMode);
             options.dnsMode = number(network, L"dnsMode", options.dnsMode);
             const auto exclude = number(network, L"excludeLocalSubnets", options.excludeLocalSubnets);
-            if (exclude > 1) throw winrt::hresult_invalid_argument(InvalidConfiguration);
+            const auto allowNativeIpv6 = number(network, L"allowNativeIpv6", options.allowNativeIpv6);
+            if (exclude > 1 || allowNativeIpv6 > 1) throw winrt::hresult_invalid_argument(InvalidConfiguration);
             options.excludeLocalSubnets = exclude != 0;
+            options.allowNativeIpv6 = allowNativeIpv6 != 0;
             options.splitRoutes = network.GetAttribute(L"routes"); options.customDns = network.GetAttribute(L"dns");
         }
         if (!ValidOptions(options)) throw winrt::hresult_invalid_argument(InvalidConfiguration);

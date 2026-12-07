@@ -38,6 +38,7 @@
   <data name="UI_EspRecommended" xml:space="preserve"><value>AES-256 / SHA-256 (recommended)</value></data>
   <data name="UI_EspHelp" xml:space="preserve"><value>ESP encrypts and integrity-protects application traffic. No additional Child SA DH/PFS group is configured.</value></data>
   <data name="UI_Fragmentation" xml:space="preserve"><value>IKE fragmentation</value></data>
+  <data name="UI_Enabled" xml:space="preserve"><value>Enabled</value></data>
   <data name="UI_EnabledRecommended" xml:space="preserve"><value>Enabled (recommended)</value></data>
   <data name="UI_Disabled" xml:space="preserve"><value>Disabled</value></data>
   <data name="UI_FragmentationHelp" xml:space="preserve"><value>Split large IKE messages when both peers support it, reducing failures caused by NAT devices or firewalls dropping IP fragments.</value></data>
@@ -108,7 +109,7 @@
   <data name="UI_RekeyJitterHelp" xml:space="preserve"><value>Subtract a random proportion from the rekey time to reduce simultaneous rekeys. This advances rekey; it never delays it beyond the hard lifetime.</value></data>
   <data name="UI_Network" xml:space="preserve"><value>Network</value></data>
   <data name="UI_NetworkTitle" xml:space="preserve"><value>Tunnel and routing</value></data>
-  <data name="UI_NetworkDescription" xml:space="preserve"><value>The tunnel carries IPv4 only. Full-tunnel mode drops public IPv6; split mode leaves unrelated IPv6 outside the VPN. There is no system-wide kill switch.</value></data>
+  <data name="UI_NetworkDescription" xml:space="preserve"><value>The tunnel carries IPv4 only. There is no system-wide kill switch.</value></data>
   <data name="UI_NatPort" xml:space="preserve"><value>Server NAT-T UDP port</value></data>
   <data name="UI_NatPortHelp" xml:space="preserve"><value>The standard value is 4500. Change it only if the server explicitly listens on a custom UDP port.</value></data>
   <data name="UI_Mtu" xml:space="preserve"><value>Tunnel MTU</value></data>
@@ -118,6 +119,8 @@
   <data name="UI_SplitTunnel" xml:space="preserve"><value>Selected networks (split tunnel)</value></data>
   <data name="UI_SplitRoutes" xml:space="preserve"><value>Networks routed through VPN</value></data>
   <data name="UI_SplitRoutesHelp" xml:space="preserve"><value>In split mode, enter canonical IPv4 CIDRs, one per line, up to 32. The server's traffic selectors must also permit those networks.</value></data>
+  <data name="UI_AllowNativeIpv6" xml:space="preserve"><value>Allow native IPv6</value></data>
+  <data name="UI_AllowNativeIpv6Help" xml:space="preserve"><value>IPv6 uses the existing Windows network outside the VPN, even in full-tunnel mode. When off, full-tunnel mode blocks public IPv6; split mode is unchanged.</value></data>
   <data name="UI_ExcludeLocal" xml:space="preserve"><value>Exclude local subnets</value></data>
   <data name="UI_Excluded" xml:space="preserve"><value>Excluded</value></data>
   <data name="UI_NotExcluded" xml:space="preserve"><value>Not excluded</value></data>
@@ -142,6 +145,7 @@
   <data name="UI_Connecting" xml:space="preserve"><value>Connecting</value></data>
   <data name="UI_Disconnecting" xml:space="preserve"><value>Disconnecting</value></data>
   <data name="UI_Disconnected" xml:space="preserve"><value>Disconnected</value></data>
+  <data name="UI_VpnStateUnknown" xml:space="preserve"><value>Status unavailable</value></data>
   <data name="UI_UnsavedTitle" xml:space="preserve"><value>Unsaved changes</value></data>
   <data name="UI_UnsavedBody" xml:space="preserve"><value>Switching connections or refreshing will discard the current edits.</value></data>
   <data name="UI_DiscardChanges" xml:space="preserve"><value>Discard changes</value></data>
@@ -154,8 +158,8 @@
   <data name="UI_ProfileLoaded" xml:space="preserve"><value>Connection loaded. Saving changes does not connect the VPN.</value></data>
   <data name="UI_NewProfileReady" xml:space="preserve"><value>Enter the connection details. Advanced options use compatible defaults.</value></data>
   <data name="UI_DefaultsRestored" xml:space="preserve"><value>Advanced defaults restored. Identities and the key are unchanged. Save to apply.</value></data>
-  <data name="UI_VisibilityFailed" xml:space="preserve"><value>Connections loaded, but some legacy profiles could not be made visible in Windows Settings.</value></data>
-  <data name="UI_VisibilityDeferred" xml:space="preserve"><value>Active legacy profiles were not changed. Disconnect and refresh to update them.</value></data>
+  <data name="UI_VisibilityFailed" xml:space="preserve"><value>Some legacy connections could not be registered with Windows and are not listed.</value></data>
+  <data name="UI_VisibilityDeferred" xml:space="preserve"><value>Active legacy connections are not yet registered. Refresh after disconnecting them.</value></data>
   <data name="UI_ReadFailed" xml:space="preserve"><value>Could not read connections. Refresh and try again.</value></data>
   <data name="UI_NameExists" xml:space="preserve"><value>A connection with this name already exists and was not overwritten. Choose another name.</value></data>
   <data name="UI_ProfileChanged" xml:space="preserve"><value>The connection was changed or deleted elsewhere. Refresh and try again.</value></data>
@@ -164,7 +168,9 @@
   <data name="UI_PskRequired" xml:space="preserve"><value>A new connection requires a pre-shared key.</value></data>
   <data name="UI_SaveFailed" xml:space="preserve"><value>Could not save. The original connection was not deleted.</value></data>
   <data name="UI_ProfilesRead" xml:space="preserve"><value>Loaded {0} SwanBridge connections.</value></data>
-  <data name="UI_WindowsRejected" xml:space="preserve"><value>Windows rejected the configuration. Status: {0}</value></data>
+  <data name="UI_ProfilesRegistered" xml:space="preserve"><value>Registered {0} legacy connections in Windows Settings.</value></data>
+  <data name="UI_SystemProfileSaved" xml:space="preserve"><value>Connection saved in Windows.</value></data>
+  <data name="UI_ProfileManagerFailed" xml:space="preserve"><value>Could not verify the Windows VPN configuration. Refresh and try again.</value></data>
   <data name="UI_SystemError" xml:space="preserve"><value>The operation failed. Windows error code: {0}</value></data>
   <data name="UI_InvalidProfile" xml:space="preserve"><value>Invalid connection configuration. Check the profile or refresh and try again.</value></data>
   <data name="ProviderEngineUnavailable" xml:space="preserve"><value>SB1001: The IKEv2 engine is not connected. No VPN tunnel was created.</value></data>

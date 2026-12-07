@@ -44,6 +44,9 @@ try {
         '/link','/SUBSYSTEM:WINDOWS','/APPCONTAINER','/DYNAMICBASE','/NXCOMPAT') + $lib + @('windowsapp.lib'))
     Invoke-Compiler ($flags + $appFlags + @("$root\src\App.cpp", 'App.res', '/FoApp.obj', "/Fe$layout\SwanBridge.App.exe",
         '/link','/SUBSYSTEM:WINDOWS','/APPCONTAINER','/DYNAMICBASE','/NXCOMPAT') + $lib + @('windowsapp.lib'))
+    Invoke-Compiler (($flags | Where-Object { $_ -ne '/MD' }) + @('/MT', "$root\src\ProfileManager.cpp", '/FoProfileManager.obj',
+        "/Fe$layout\SwanBridge.ProfileManager.exe", '/link','/SUBSYSTEM:WINDOWS','/DYNAMICBASE','/NXCOMPAT') + $desktopLib + @('windowsapp.lib'))
+    Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'ManageProfiles.ps1') -Destination $layout -Force
     }
     if (!$SkipTests) {
         Invoke-Compiler ($flags + @("$root\tests\ContractTests.cpp", '/FoContractTests.obj', '/FeContractTests.exe', '/link') + $desktopLib + @('kernel32.lib','windowsapp.lib'))
@@ -106,13 +109,16 @@ if ($LASTEXITCODE -ne 0) { throw 'Icon resource-index configuration failed.' }
 $null = $resourceConfig.resources.RemoveChild($resourceConfig.resources.packaging)
 $resourceConfig.resources.index.SetAttribute('startIndexAt','')
 $resourceConfig.Save($priConfig)
-& $makepri new /pr $layout /cf $priConfig /mn (Join-Path $layout 'AppxManifest.xml') /of (Join-Path $layout 'resources.pri') /o | Out-Null
+$pri = Join-Path $layout 'resources.pri'
+# MakePri would otherwise index stale strings in the previous build's PRI.
+if (Test-Path -LiteralPath $pri) { Remove-Item -LiteralPath $pri -Force }
+& $makepri new /pr $layout /cf $priConfig /mn (Join-Path $layout 'AppxManifest.xml') /of $pri /o | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'Icon resource indexing failed.' }
 if (!$SkipTests) {
     & (Join-Path $root 'tests\IconAssetTests.ps1') -LayoutDirectory $layout
     & (Join-Path $root 'tests\UiStyleTests.ps1')
     & (Join-Path $root 'tests\LocalizationTests.ps1') -LayoutDirectory $layout -MakePriPath $makepri
-    foreach ($test in @('LocalVpnScriptTests.ps1','LifecycleScriptTests.ps1','MobikeScriptTests.ps1','MobikeRouteTests.ps1','RekeyScriptTests.ps1')) {
+    foreach ($test in @('LocalVpnScriptTests.ps1','ProfileManagerTests.ps1','LifecycleScriptTests.ps1','MobikeScriptTests.ps1','MobikeRouteTests.ps1','RekeyScriptTests.ps1')) {
         & (Join-Path $root ('tests\' + $test))
     }
 }

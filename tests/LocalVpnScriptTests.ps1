@@ -75,17 +75,11 @@ Check ($testCleanup.Success -and $testCleanup.Value -match 'SwanBridge-Acceptanc
     $testCleanup.Value -match 'ConnectionStatus\(\) != VpnManagementConnectionStatus::Disconnected' -and
     $testCleanup.Value -match 'options.localId != L"swanbridge-rekey-acceptance"') 'acceptance cleanup is restricted to the disconnected, owned rekey test identity'
 $productionApp=$app.Remove($testCleanup.Index,$testCleanup.Length)
-Check ($app -notmatch 'RequireVpnClientAppUI\(false\)' -and
-    ([regex]::Matches($app, 'profile\.RequireVpnClientAppUI\(true\)')).Count -eq 2) 'new and legacy app profiles opt into Windows VPN UI visibility'
-Check ($app -match 'UpdateProfileFromObjectAsync\(profile\)' -and
-    $productionApp -notmatch 'DeleteProfileAsync') 'visibility repair updates the existing profile without deleting credentials or recreating connections'
-Check ($app -match 'profile\.VpnPluginPackageFamilyName\(\) != family' -and
-    $app -match 'profile\.ConnectionStatus\(\) != VpnManagementConnectionStatus::Disconnected') 'visibility repair skips other providers and active connections'
-Check ($app -match 'profile\.CustomConfiguration\(\) != loadedXml' -and
-    $app -match 'co_await agent.GetProfilesAsync\(\)' -and $productionApp -notmatch 'DeleteProfileAsync') 'profile editing checks stale configuration and never deletes an existing connection'
+Check ($app -match 'RunProfileManager\(request\)' -and
+    $productionApp -notmatch 'UpdateProfileFromObjectAsync|DeleteProfileAsync') 'the editor delegates Windows profile writes without editing or deleting private profiles'
 Check ($app -match 'hstring reference = credentialReference' -and
     $app -match 'if \(!psk\.Password\(\)\.empty\(\)\)' -and
-    $app -match 'if \(credentialFile && !profileAdded\)') 'blank PSK retains the protected reference and failed saves clean up only their new credential file'
+    $app -match 'if \(credentialFile && !submitted\)') 'blank PSK retains the protected reference and uncertain writes keep their credential available'
 $sourceFiles = @(Get-ChildItem -Path @((Join-Path $project 'src'), (Join-Path $project 'scripts'),
     (Join-Path $project 'tests'), (Join-Path $project 'package')) -Recurse -File |
     Where-Object { $_.Extension -in @('.cpp', '.c', '.h', '.ps1', '.sh', '.xml') })

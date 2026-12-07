@@ -19,6 +19,7 @@
   </PropertyGroup>
   <ItemGroup>
     <ClCompile Include="src\App.cpp" /><ClCompile Include="src\Plugin.cpp" /><ClCompile Include="src\Host.cpp" />
+    <ClCompile Include="src\ProfileManager.cpp" /><ClInclude Include="src\ManagedProfiles.h" />
     <ClCompile Include="tests\ContractTests.cpp" /><ClCompile Include="tests\ActivationProbe.cpp" />
     <ClCompile Include="tests\CredentialProbe.cpp" />
     <ClCompile Include="tests\EngineAbiProbe.cpp" />
@@ -34,6 +35,7 @@
     <None Include="tests\LocalizationTests.ps1" />
     <None Include="src\engine\Engine.c" />
     <None Include="package\AppxManifest.xml" /><None Include="scripts\Build.ps1" />
+    <None Include="scripts\ManageProfiles.ps1" /><None Include="tests\ProfileManagerTests.ps1" />
     <None Include="src\App.rc" />
     <None Include="package\Assets\SwanBridge.png" /><None Include="package\Assets\Source.md" />
     <None Include="scripts\Generate-IconAssets.ps1" /><None Include="tests\IconAssetTests.ps1" />

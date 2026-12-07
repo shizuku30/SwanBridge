@@ -1,10 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+         xmlns:desktop="http://schemas.microsoft.com/appx/manifest/desktop/windows10"
          xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
          xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
-         IgnorableNamespaces="uap rescap">
+         IgnorableNamespaces="uap rescap desktop">
   <Identity Name="SwanBridge.Vpn" Publisher="CN=SwanBridge Development"
-            Version="0.1.0.49" ProcessorArchitecture="x64" />
+            Version="0.1.0.53" ProcessorArchitecture="x64" />
   <Properties>
     <DisplayName>SwanBridge VPN</DisplayName>
     <PublisherDisplayName>SwanBridge Community</PublisherDisplayName>
@@ -21,6 +22,9 @@
       <uap:VisualElements DisplayName="SwanBridge VPN" Description="SwanBridge VPN"
           Square150x150Logo="Assets\Square150x150Logo.png" Square44x44Logo="Assets\Square44x44Logo.png"
           BackgroundColor="transparent" />
+      <Extensions>
+        <desktop:Extension Category="windows.fullTrustProcess" Executable="SwanBridge.ProfileManager.exe" />
+      </Extensions>
     </Application>
     <Application Id="Plugin">
       <uap:VisualElements DisplayName="SwanBridge VPN" Description="SwanBridge VPN"
@@ -46,5 +50,6 @@
     <Capability Name="internetClientServer" />
     <Capability Name="privateNetworkClientServer" />
     <rescap:Capability Name="networkingVpnProvider" />
+    <rescap:Capability Name="runFullTrust" />
   </Capabilities>
 </Package>

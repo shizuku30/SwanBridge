@@ -3,9 +3,10 @@
 An independent Windows IKEv2/IPsec VPN provider built around strongSwan 6.1.0.
 This is a community development project, not an official strongSwan product.
 
-The current package version is **v0.1.0.49**. The native UWP architecture is
+The current package version is **v0.1.0.53**. The native UWP architecture is
 retained: a C++/WinRT editor, a Windows VPN plugin and host, and an isolated
-MinGW-built engine connected through a versioned C ABI.
+MinGW-built engine connected through a versioned C ABI. The same MSIX contains
+a headless desktop component for Windows profile management.
 
 ## Features and scope
 
@@ -27,7 +28,8 @@ MinGW-built engine connected through a versioned C ABI.
 This is not a production-ready VPN release. IPv6 tunneling, certificate/EAP
 authentication, concurrent tunnels, proactive reauthentication and a system-wide
 kill switch are not implemented. Full-tunnel mode captures and drops public IPv6
-rather than allowing an IPv6 bypass; split mode does not capture unrelated IPv6.
+by default; enabling native IPv6 leaves that traffic outside the VPN. Split
+mode does not capture IPv6.
 A local-subnet exclusion can overlap a remote LAN, so configure it deliberately.
 Deleting a profile does not yet remove an orphaned protected credential file.
 
@@ -145,6 +147,7 @@ or plaintext temporary files. Never publish exported connection files.
 | Rekey random advance | 0-25%; default 5% |
 | Gateway UDP port / MTU | 1-65535 / 576-1400; defaults 4500 / 1280 |
 | IPv4 routing | Full tunnel or up to 32 canonical CIDRs; local exclusion on by default |
+| Allow native IPv6 | Off by default; on leaves IPv6 routing to Windows in either IPv4 routing mode |
 | DNS | Server-supplied, up to four custom IPv4 servers, or system DNS |
 
 Server traffic selectors must allow the requested destinations. Split-mode DNS
@@ -154,11 +157,18 @@ an explicit save writes the current schema.
 
 ### Windows VPN settings
 
-App-created profiles enable `VpnPlugInProfile.RequireVpnClientAppUI`, allowing
-Windows Settings to list and manage the connection. Disconnected legacy profiles
-are repaired in place on application launch. Other providers and active sessions
-are not modified. An already-open Settings process may need to be closed and
-reopened to refresh its cached list.
+The editor lists this provider's current-user Windows VPN connections. The
+packaged desktop manager runs as the signed-in user, using the Windows VPN
+client cmdlets to create or update those entries. It receives the profile XML
+and the protected credential reference but does not read the PSK. Saving a
+profile never starts or stops the VPN.
+
+On launch and refresh, a supported, disconnected private profile without a
+Windows entry is registered using its existing credential reference. The
+original private entry is not deleted. If an owned Windows entry already exists,
+it is used as the source of truth without being overwritten by the private copy.
+Names already used by another provider or an all-user profile are not replaced.
+Settings may need to be reopened to refresh its cached list.
 
 The generic Windows Add VPN form does not collect this provider's explicit IKE
 identities and PSK. Initial provisioning therefore still uses the companion
